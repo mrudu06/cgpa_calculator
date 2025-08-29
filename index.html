@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CGPA Calculator</title>
+  <!-- Tailwind CSS CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@3.4.1/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col items-center py-8">
+  <div class="w-full max-w-3xl mx-auto">
+    <h1 class="text-3xl font-bold text-center mb-8 text-blue-700">CGPA Calculator</h1>
+    <!-- App content will go here -->
+    <div id="app"></div>
+    <div id="controls" class="flex justify-center mb-6">
+      <button id="addSemesterBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded shadow transition">Add Semester</button>
+    </div>
+    <form id="semestersContainer" class="space-y-8"></form>
+    <div class="flex justify-center mt-8">
+      <button id="calculateBtn" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded shadow transition">Calculate CGPA</button>
+    </div>
+    <div id="result" class="mt-8 text-center"></div>
+  </div>
+  <script>
+    // --- Grade scale ---
+    const gradeScale = [
+      { label: 'A+', value: 10 },
+      { label: 'A', value: 9 },
+      { label: 'B+', value: 8 },
+      { label: 'B', value: 7 },
+      { label: 'C', value: 6 },
+      { label: 'D', value: 5 },
+      { label: 'F', value: 0 }
+    ];
+
+    let semesterCount = 0;
+
+    const semestersContainer = document.getElementById('semestersContainer');
+    const addSemesterBtn = document.getElementById('addSemesterBtn');
+    const calculateBtn = document.getElementById('calculateBtn');
+    const resultDiv = document.getElementById('result');
+
+    function createSubjectRow(semIndex, subjIndex) {
+      const gradeOptions = gradeScale.map(g => `<option value="${g.value}">${g.label}</option>`).join('');
+      return `
+        <div class="flex flex-wrap gap-2 items-center mb-2">
+          <input type="text" name="subjectName" placeholder="Subject Name" class="flex-1 min-w-[120px] px-2 py-1 border rounded" required />
+          <input type="number" name="credit" min="1" placeholder="Credits" class="w-24 px-2 py-1 border rounded" required />
+          <select name="grade" class="w-24 px-2 py-1 border rounded" required>${gradeOptions}</select>
+          <button type="button" class="removeSubjectBtn text-red-500 hover:text-red-700 ml-2" title="Remove Subject">&times;</button>
+        </div>
+      `;
+    }
+
+    function createSemesterCard(index) {
+      return `
+        <div class="bg-white rounded-lg shadow p-6">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold text-blue-700">Semester ${index + 1}</h2>
+            <button type="button" class="removeSemesterBtn text-red-500 hover:text-red-700" title="Remove Semester">Remove</button>
+          </div>
+          <div class="subjects space-y-2"></div>
+          <button type="button" class="addSubjectBtn mt-4 bg-blue-100 hover:bg-blue-200 text-blue-700 font-medium py-1 px-3 rounded">Add Subject</button>
+          <div class="sgpaResult mt-4 text-green-700 font-semibold"></div>
+        </div>
+      `;
+    }
+
+    function addSemester() {
+      const semDiv = document.createElement('div');
+      semDiv.className = 'semester';
+      semDiv.innerHTML = createSemesterCard(semesterCount);
+      semestersContainer.appendChild(semDiv);
+      semesterCount++;
+      // Add first subject by default
+      const subjectsDiv = semDiv.querySelector('.subjects');
+      subjectsDiv.innerHTML = createSubjectRow(semesterCount - 1, 0);
+      // Add listeners
+      semDiv.querySelector('.addSubjectBtn').onclick = () => {
+        subjectsDiv.insertAdjacentHTML('beforeend', createSubjectRow(semesterCount - 1, subjectsDiv.children.length));
+      };
+      semDiv.querySelector('.removeSemesterBtn').onclick = () => {
+        semDiv.remove();
+        updateSemesterHeaders();
+      };
+      subjectsDiv.addEventListener('click', (e) => {
+        if (e.target.classList.contains('removeSubjectBtn')) {
+          e.target.parentElement.remove();
+        }
+      });
+    }
+
+    function updateSemesterHeaders() {
+      document.querySelectorAll('.semester').forEach((sem, idx) => {
+        sem.querySelector('h2').textContent = `Semester ${idx + 1}`;
+      });
+    }
+
+    addSemesterBtn.onclick = addSemester;
+
+    // Optionally, add the first semester by default
+    if (semesterCount === 0) addSemester();
+
+    // Calculation logic will be added next
+    calculateBtn.onclick = (e) => {
+      e.preventDefault();
+      let totalGradePoints = 0;
+      let totalCredits = 0;
+      let cgpaValid = true;
+      let sgpaResults = [];
+
+      // For each semester
+      document.querySelectorAll('.semester').forEach((sem, semIdx) => {
+        let semGradePoints = 0;
+        let semCredits = 0;
+        let validSubjects = 0;
+        sem.querySelectorAll('.subjects > div').forEach(subj => {
+          const name = subj.querySelector('input[name="subjectName"]').value.trim();
+          const credit = parseFloat(subj.querySelector('input[name="credit"]').value);
+          const grade = parseFloat(subj.querySelector('select[name="grade"]').value);
+          if (!name || isNaN(credit) || isNaN(grade) || credit <= 0) return;
+          semGradePoints += credit * grade;
+          semCredits += credit;
+          validSubjects++;
+        });
+        let sgpa = 0;
+        if (semCredits > 0) {
+          sgpa = semGradePoints / semCredits;
+          totalGradePoints += semGradePoints;
+          totalCredits += semCredits;
+        } else {
+          cgpaValid = false;
+        }
+        // Show SGPA for this semester
+        const sgpaDiv = sem.querySelector('.sgpaResult');
+        if (validSubjects > 0 && semCredits > 0) {
+          sgpaDiv.textContent = `SGPA: ${sgpa.toFixed(2)}`;
+        } else {
+          sgpaDiv.textContent = '';
+        }
+        sgpaResults.push(sgpa);
+      });
+
+      // Show CGPA
+      if (totalCredits > 0 && cgpaValid) {
+        const cgpa = totalGradePoints / totalCredits;
+        resultDiv.innerHTML = `<div class="text-2xl font-bold text-green-700">CGPA: ${cgpa.toFixed(2)}</div>`;
+      } else {
+        resultDiv.innerHTML = `<div class="text-red-600 font-semibold">Please enter valid credits and grades for all subjects.</div>`;
+      }
+    };
+  </script>
+</body>
+</html>
